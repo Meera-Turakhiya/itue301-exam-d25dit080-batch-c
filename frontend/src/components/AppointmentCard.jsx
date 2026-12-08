@@ -26,14 +26,13 @@ function AppointmentCard({
 
         <span
           className="status-badge"
-          style={{ backgroundColor: colors[status] }}
+          style={{ backgroundColor: colors[status] || "grey" }}
         >
           {status}
         </span>
       </div>
 
       <h2>Dr. {doctorName}</h2>
-
       <p>Date: {formattedDate}</p>
       <p>Time: {timeSlot}</p>
       <p>Visit Type: {visitType}</p>
@@ -44,7 +43,13 @@ function AppointmentCard({
       )}
 
       {status === "booked" && (
-        <button onClick={() => onCancel(appointmentNo)}>
+        <button
+          onClick={() => {
+            if (window.confirm("Are you sure you want to cancel?")) {
+              onCancel(appointmentNo);
+            }
+          }}
+        >
           Cancel
         </button>
       )}

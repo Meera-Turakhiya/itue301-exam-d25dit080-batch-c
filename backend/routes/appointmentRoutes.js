@@ -9,6 +9,11 @@ const validateAppointment = require("../middleware/validateAppointment");
 const appointment = require("../controllers/appointmentController");
 
 router.use(authGuard);
+router.get(
+  "/doctor",
+  authorize("doctor"),
+  appointment.getDoctorAppointments
+);
 
 router.post(
   "/",
@@ -34,5 +39,7 @@ router.patch(
   authorize("doctor"),
   appointment.updateStatus
 );
+
+
 
 module.exports = router;

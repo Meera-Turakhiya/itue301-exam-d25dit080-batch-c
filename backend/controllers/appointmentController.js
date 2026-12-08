@@ -3,6 +3,19 @@ const Appointment = require("../models/Appointment");
 const Doctor = require("../models/Doctor");
 const events = require("../events/appointmentEvents");
 
+exports.getDoctorAppointments = async (req, res, next) => {
+  try {
+    const appointments = await Appointment.find()
+      .populate("patientId", "name email")
+      .populate("doctorId", "name specialization")
+      .sort({ date: 1 });
+
+    res.json(appointments);
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.bookAppointment = async (req, res, next) => {
   try {
     const { doctor, date, timeSlot, visitType } = req.body;

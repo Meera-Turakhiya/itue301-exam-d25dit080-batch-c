@@ -1,71 +1,79 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 
 function BookAppointmentPage() {
+  const { token } = useAuth();
+
+  const [doctors, setDoctors] = useState([]);
   const [doctor, setDoctor] = useState("");
   const [date, setDate] = useState("");
   const [timeSlot, setTimeSlot] = useState("");
   const [visitType, setVisitType] = useState("in-person");
-
-  const doctors = [
-    { name: "Rahul Sharma", fee: 500 },
-    { name: "Priya Patel", fee: 700 },
-    { name: "Amit Shah", fee: 600 }
-  ];
-
-  const selectedDoctor = doctors.find(
-    (d) => d.name === doctor
-  );
-
-  const payableFee = selectedDoctor
-    ? visitType === "video"
-      ? Math.round(selectedDoctor.fee * 0.8)
-      : selectedDoctor.fee
-    : 0;
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const timeSlots = [
     "09:00", "09:30", "10:00", "10:30",
     "11:00", "11:30", "12:00", "12:30"
   ];
 
-    
-const handleSubmit = (e) => {
-  e.preventDefault();
+  useEffect(() => {
+    fetch("http://localhost:5000/api/v1/doctors")
+      .then(res => res.json())
+      .then(data => setDoctors(data.filter(d => d.isAvailable)))
+      .catch(() => setMessage("Unable to load doctors"));
+  }, []);
 
-  if (!selectedDoctor) {
-    alert("Please select a doctor");
-    return;
-  }
+  const selectedDoctor = doctors.find(d => d._id === doctor);
 
-  const appointment = {
-    appointmentNo: "MS" + Date.now(),
-    doctorName: doctor,
-    date: date,
-    timeSlot: timeSlot,
-    visitType: visitType,
-    fee: payableFee,
-    status: "booked"
+  const payableFee = selectedDoctor
+    ? visitType === "video"
+      ? Math.round(selectedDoctor.consultationFee * 0.8)
+      : selectedDoctor.consultationFee
+    : 0;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch(
+        "http://localhost:5000/api/v1/appointments",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            doctor,
+            date,
+            timeSlot,
+            visitType
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Booking failed");
+      }
+
+      setMessage("Appointment booked successfully! Appointment No: " + data.appointmentNo);
+
+      setDoctor("");
+      setDate("");
+      setTimeSlot("");
+      setVisitType("in-person");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
   };
-
-  const oldAppointments = JSON.parse(
-    localStorage.getItem("appointments") || "[]"
-  );
-
-  oldAppointments.push(appointment);
-
-  localStorage.setItem(
-    "appointments",
-    JSON.stringify(oldAppointments)
-  );
-
-  alert("Appointment booked successfully!");
-
-  setDoctor("");
-  setDate("");
-  setTimeSlot("");
-  setVisitType("in-person");
-};
-
 
   return (
     <div className="page">
@@ -74,16 +82,11 @@ const handleSubmit = (e) => {
 
         <form onSubmit={handleSubmit}>
           <label>Select Doctor</label>
-          <select
-            value={doctor}
-            onChange={(e) => setDoctor(e.target.value)}
-            required
-          >
+          <select value={doctor} onChange={e => setDoctor(e.target.value)} required>
             <option value="">Choose Doctor</option>
-
-            {doctors.map((d) => (
-              <option key={d.name} value={d.name}>
-                Dr. {d.name} - ₹{d.fee}
+            {doctors.map(d => (
+              <option key={d._id} value={d._id}>
+                Dr. {d.name} - ₹{d.consultationFee}
               </option>
             ))}
           </select>
@@ -91,38 +94,33 @@ const handleSubmit = (e) => {
           <label>Select Date</label>
           <input
             type="date"
+            min={new Date().toISOString().split("T")[0]}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={e => setDate(e.target.value)}
             required
           />
 
           <label>Select Time</label>
-          <select
-            value={timeSlot}
-            onChange={(e) => setTimeSlot(e.target.value)}
-            required
-          >
+          <select value={timeSlot} onChange={e => setTimeSlot(e.target.value)} required>
             <option value="">Choose Time</option>
-
-            {timeSlots.map((time) => (
-              <option key={time} value={time}>
-                {time}
-              </option>
+            {timeSlots.map(time => (
+              <option key={time} value={time}>{time}</option>
             ))}
           </select>
 
           <label>Visit Type</label>
-          <select
-            value={visitType}
-            onChange={(e) => setVisitType(e.target.value)}
-          >
+          <select value={visitType} onChange={e => setVisitType(e.target.value)}>
             <option value="in-person">In-person</option>
             <option value="video">Video</option>
           </select>
 
           <h3>Payable fee: ₹{payableFee}</h3>
 
-          <button type="submit">Book Appointment</button>
+          {message && <p>{message}</p>}
+
+          <button type="submit" disabled={loading}>
+            {loading ? "Booking..." : "Book Appointment"}
+          </button>
         </form>
       </div>
     </div>
